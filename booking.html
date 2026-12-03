@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>هايدرو كنترول — أمان الدار | حجز موعد</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; background-color: #f1f5f9; }
+  </style>
+</head>
+<body class="text-slate-800 pb-12">
+
+  <div class="min-h-screen bg-gradient-to-b from-[#071936] via-[#0c2d5e] to-slate-100 py-8 px-4">
+    <div class="max-w-lg mx-auto bg-white rounded-3xl shadow-2xl overflow-hidden border border-sky-100">
+      <div class="bg-[#071936] text-white p-6 text-center">
+        <img src="logo.jpg" alt="HYDRO CONTROL - أمان الدار" onerror="this.style.display='none';document.getElementById('clLogoFallback').classList.remove('hidden');" class="w-24 h-24 object-contain mx-auto mb-2 rounded-2xl">
+        <div id="clLogoFallback" class="hidden w-14 h-14 bg-white/15 rounded-2xl flex items-center justify-center mx-auto mb-2 text-2xl font-extrabold">HC</div>
+        <h1 class="text-xl font-extrabold">هايدرو كنترول — أمان الدار</h1>
+        <p class="text-xs text-sky-200 mt-1">نموذج تسجيل طلب فحص ومتابعة للعملاء</p>
+      </div>
+
+      <form id="clientForm" onsubmit="handleClientSubmit(event)" class="p-6 space-y-4">
+        <input type="text" id="clWebsite" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">رقم الموبايل <span class="text-rose-600">*</span></label>
+          <input type="tel" id="clPhone" maxlength="15" required oninput="cleanPhoneInput(this)" placeholder="010xxxxxxxx" dir="ltr" class="w-full text-right border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">الاسم <span class="text-xs text-slate-400">(اختياري)</span></label>
+          <input type="text" id="clName" maxlength="80" placeholder="اكتب اسمك" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">العنوان <span class="text-xs text-slate-400">(اختياري)</span></label>
+          <input type="text" id="clAddress" maxlength="180" placeholder="المدينة / المنطقة / الشارع" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">رابط اللوكيشن <span class="text-xs text-slate-400">(اختياري)</span></label>
+          <input type="text" id="clLocation" maxlength="250" placeholder="https://maps.google.com/..." dir="ltr" class="w-full text-right border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">التاريخ المناسب <span class="text-rose-600">*</span></label>
+          <input type="date" id="clDate" required onchange="loadDaySlots()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1.5">اختر الميعاد المتاح <span class="text-rose-600">*</span></label>
+          <div id="clSlotsGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+          <p id="clSlotsStatus" class="text-[11px] text-slate-500 mt-1.5">جاري تحميل المواعيد المتاحة...</p>
+        </div>
+
+        <div id="clAlertBox" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-3.5 text-xs sm:text-sm font-bold"></div>
+
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">ملاحظات أو وصف المشكلة <span class="text-xs text-slate-400">(اختياري)</span></label>
+          <textarea id="clNotes" rows="2" maxlength="400" placeholder="اكتب تفاصيل المشكلة إن وجدت..." class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500"></textarea>
+        </div>
+
+        <button type="submit" id="clSubmitBtn" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-extrabold py-3 rounded-xl shadow-md transition">
+          إرسال الطلب
+        </button>
+
+        <div id="clSuccessBox" class="hidden bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl p-4 text-center text-sm font-bold">
+          تم تسجيل طلبك بنجاح لدى هايدرو كنترول، وسيتواصل معك فريق العمل لتأكيد الموعد.
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "PUT_YOUR_SCRIPT_URL_HERE";
+    const DAILY_SLOTS = ["10:00 ص", "01:00 م", "04:00 م"];
+
+    let formStartedAt = Date.now();
+    let fullSlots = [];
+    let selectedSlot = "";
+
+    document.getElementById('clDate').value = getTodayISO();
+    loadDaySlots();
+
+    function getTodayISO() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function cleanPhoneInput(el) {
+      el.value = String(el.value || '').replace(/[^\d]/g, '').slice(0, 15);
+    }
+
+    function showAlert(msg) {
+      const box = document.getElementById('clAlertBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function hideAlert() {
+      document.getElementById('clAlertBox').classList.add('hidden');
+    }
+
+    function renderSlots() {
+      const grid = document.getElementById('clSlotsGrid');
+      const statusEl = document.getElementById('clSlotsStatus');
+      const fullSet = new Set(fullSlots);
+      const firstFree = DAILY_SLOTS.find(s => !fullSet.has(s)) || "";
+
+      if (!selectedSlot || fullSet.has(selectedSlot)) {
+        selectedSlot = firstFree;
+      }
+
+      statusEl.textContent = firstFree
+        ? "المواعيد المتاحة فقط قابلة للاختيار حسب الأسبقية."
+        : "لا توجد مواعيد متاحة في هذا اليوم، يرجى اختيار يوم آخر.";
+
+      grid.innerHTML = DAILY_SLOTS.map(slot => {
+        const isFull = fullSet.has(slot);
+        const isSelected = !isFull && selectedSlot === slot;
+        if (isFull) {
+          return `<button type="button" disabled class="border border-slate-200 bg-slate-100 text-slate-400 line-through rounded-xl py-2.5 px-2 text-xs font-bold cursor-not-allowed">${slot} (مكتمل)</button>`;
+        }
+        return `<button type="button" onclick="pickSlot('${slot}')" class="border rounded-xl py-2.5 px-2 text-xs font-extrabold transition ${isSelected ? 'bg-sky-600 text-white border-sky-600' : 'bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200'}">${slot}</button>`;
+      }).join('');
+    }
+
+    function pickSlot(slot) {
+      if (fullSlots.includes(slot)) return;
+      selectedSlot = slot;
+      hideAlert();
+      renderSlots();
+    }
+
+    async function loadDaySlots() {
+      hideAlert();
+      const dateVal = document.getElementById('clDate').value;
+      if (!dateVal || API_URL.includes("PUT_YOUR_SCRIPT")) {
+        fullSlots = [];
+        renderSlots();
+        return;
+      }
+      try {
+        const res = await fetch(`${API_URL}?action=getDaySlots&date=${encodeURIComponent(dateVal)}`);
+        const data = await res.json();
+        fullSlots = Array.isArray(data.fullSlots) ? data.fullSlots : [];
+      } catch (err) {
+        fullSlots = [];
+      }
+      renderSlots();
+    }
+
+    async function handleClientSubmit(e) {
+      e.preventDefault();
+      hideAlert();
+      document.getElementById('clSuccessBox').classList.add('hidden');
+
+      if (API_URL.includes("PUT_YOUR_SCRIPT")) {
+        showAlert("تعذر إرسال الطلب حالياً.");
+        return;
+      }
+
+      const dateVal = document.getElementById('clDate').value;
+      if (!selectedSlot || fullSlots.includes(selectedSlot)) {
+        showAlert("هذا الميعاد غير متاح، يرجى اختيار ميعاد آخر.");
+        return;
+      }
+
+      const btn = document.getElementById('clSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = "جاري إرسال الطلب...";
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'submitRequest',
+            website: document.getElementById('clWebsite').value,
+            formStartedAt: formStartedAt,
+            phone: document.getElementById('clPhone').value,
+            name: document.getElementById('clName').value,
+            address: document.getElementById('clAddress').value,
+            location: document.getElementById('clLocation').value,
+            date: dateVal,
+            time: selectedSlot,
+            notes: document.getElementById('clNotes').value
+          })
+        });
+        const data = await res.json();
+
+        if (data.status === 'slot_taken') {
+          fullSlots = Array.isArray(data.fullSlots) ? data.fullSlots : fullSlots.concat(selectedSlot);
+          selectedSlot = "";
+          renderSlots();
+          showAlert(data.message || "هذا الميعاد غير متاح حالياً.");
+          return;
+        }
+
+        if (data.status !== 'ok') {
+          showAlert(data.message || "تعذر تسجيل الطلب، راجع البيانات وحاول مرة أخرى.");
+          return;
+        }
+
+        document.getElementById('clientForm').reset();
+        document.getElementById('clDate').value = dateVal;
+        formStartedAt = Date.now();
+        selectedSlot = "";
+        document.getElementById('clSuccessBox').classList.remove('hidden');
+        await loadDaySlots();
+      } catch (err) {
+        showAlert("حدث خطأ في الاتصال، حاول مرة أخرى.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "إرسال الطلب";
+      }
+    }
+  </script>
+</body>
+</html>
